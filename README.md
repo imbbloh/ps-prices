@@ -100,7 +100,7 @@ in both places and there is no second copy to drift.
 2. Still in BotFather: `/setinline` → pick your bot → send a placeholder like `game title`.
    This is what turns on the live dropdown; without it inline typing does nothing.
 3. In Render → your service → **Environment**, add `TELEGRAM_BOT_TOKEN` = the token, then
-   redeploy. The log line `telegram: long polling` means it is live.
+   redeploy. The log line `telegram: webhook registered` means it is live.
 
 Without a token the bot simply does not start and the JSON API is unaffected.
 
@@ -180,16 +180,15 @@ Because twenty storefronts take ten to forty seconds — and a cold Render dyno 
 every lookup posts a `Looking up…` placeholder immediately and edits that same message when the
 prices land, rather than leaving the chat silent.
 
-**Webhook instead of polling.** Long polling is the default: it needs no public URL, and the
-open request keeps the free dyno awake, which also spares the next searcher a cold start. To use
-a webhook instead, set `TELEGRAM_WEBHOOK_SECRET` to a random string and point Telegram at
-`https://<your-service>/tg/<that secret>`:
+**Webhook on Render, polling elsewhere.** On Render the bot registers its own webhook at
+startup, using `RENDER_EXTERNAL_URL` and a path secret derived from the token, so there is nothing
+to configure. An incoming message then wakes a sleeping free dyno (about a minute); polling cannot,
+because only inbound traffic counts. `TELEGRAM_WEBHOOK_SECRET` overrides the derived secret.
 
-```
-curl "https://api.telegram.org/bot<TOKEN>/setWebhook?url=https://<service>/tg/<secret>"
-```
-
-The secret is in the path so an unsolicited POST cannot feed the bot updates.
+**Auto-reply on your personal account.** Turn on Secretary/Business Mode for the bot in BotFather,
+then attach it in Telegram under Chat Automation with permission to reply. People who message
+your account get one fixed reply, at most once per 12 hours, and none in a chat you have just
+written in. That memory resets when the dyno sleeps. Set `AUTO_REPLY` to change the text.
 
 ---
 

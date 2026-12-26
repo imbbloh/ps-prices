@@ -1179,6 +1179,23 @@ check(isForeign('US', null) === false,   'missing currency is not labelled forei
   check(inline.body.results[0].input_message_content.message_text === '/p 235227',
     'bot: picking an inline result sends the concept id, not the title');
 
+  // Auto-reply on the owner's personal account.
+  const biz = (from, chat, extra) => ({ business_message: {
+    business_connection_id: 'c1', from: { id: from }, chat: { id: chat, type: 'private' }, text: 'ghost of', ...extra } });
+  calls.length = 0;
+  await bot.handleUpdate(biz(50, 50));
+  check(calls.length === 1 && calls[0].body.business_connection_id === 'c1' && calls[0].body.chat_id === 50 &&
+    calls[0].body.text === 'Hi, for game orders at the moment only via WhatsApp:\nhttps://wa.me/imbblohgames',
+    'bot: a customer gets the fixed reply from the owner account, not a price lookup');
+  await bot.handleUpdate(biz(50, 50));
+  check(calls.length === 1, 'bot: and only once');
+  await bot.handleUpdate(biz(1, 51));
+  await bot.handleUpdate(biz(51, 51));
+  check(calls.length === 1, 'bot: no auto-reply in a chat the owner is handling');
+  await bot.handleUpdate(biz(777000, 777000));
+  await bot.handleUpdate(biz(52, 52, { from: { id: 52, is_bot: true } }));
+  check(calls.length === 1, 'bot: no auto-reply to Telegram itself or to bots');
+
   // A malformed update must never take the bot down.
   await bot.handleUpdate({});
   await bot.handleUpdate({ message: {} });
@@ -1217,6 +1234,8 @@ check(isForeign('US', null) === false,   'missing currency is not labelled forei
     '-> timeout=' + (polls[0] || {}).timeout);
   check(polls[0].allowed_updates.includes('inline_query'),
     'bot: inline queries are among the updates asked for');
+  check(polls[0].allowed_updates.includes('business_message'),
+    'bot: and so are messages to the owner account');
   psrv.close();
   delete require.cache[require.resolve('./bot.js')];
 

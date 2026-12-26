@@ -1031,7 +1031,13 @@ const server = http.createServer(async (req, res) => {
   res.end('PS-SGD backend is running. Try /prices?title=007%20First%20Light');
 });
 
-const TG_SECRET = process.env.TELEGRAM_WEBHOOK_SECRET || '';
+// Render sets RENDER_EXTERNAL_URL itself. There the bot runs by webhook, with a
+// path secret derived from the token so there is nothing extra to configure.
+const PUBLIC_URL = process.env.RENDER_EXTERNAL_URL || '';
+const TG_SECRET = process.env.TELEGRAM_WEBHOOK_SECRET ||
+  (PUBLIC_URL && process.env.TELEGRAM_BOT_TOKEN
+    ? require('crypto').createHash('sha256').update('webhook:' + process.env.TELEGRAM_BOT_TOKEN).digest('hex')
+    : '');
 
 // Exported before the entry-point block below, and that order matters: that
 // block requires ./bot.js, which requires this file straight back. A circular
@@ -1062,6 +1068,9 @@ if (require.main === module) {
   // fully populated module rather than a half-built one.
   const bot = require('./bot.js');
   if (!bot.hasToken()) console.log('telegram: no TELEGRAM_BOT_TOKEN, bot off');
-  else if (TG_SECRET) console.log('telegram: webhook mode on /tg/<secret>');
+  else if (TG_SECRET) {
+    console.log('telegram: webhook mode on /tg/<secret>');
+    if (PUBLIC_URL) bot.startWebhook(PUBLIC_URL + '/tg/' + TG_SECRET);
+  }
   else { console.log('telegram: long polling'); bot.startPolling(); }
 }
