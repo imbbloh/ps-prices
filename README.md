@@ -185,11 +185,6 @@ startup, using `RENDER_EXTERNAL_URL` and a path secret derived from the token, s
 to configure. An incoming message then wakes a sleeping free dyno (about a minute); polling cannot,
 because only inbound traffic counts. `TELEGRAM_WEBHOOK_SECRET` overrides the derived secret.
 
-**Auto-reply on your personal account.** Turn on Secretary/Business Mode for the bot in BotFather,
-then attach it in Telegram under Chat Automation with permission to reply. People who message
-your account get one fixed reply, at most once per 12 hours, and none in a chat you have just
-written in. That memory resets when the dyno sleeps. Set `AUTO_REPLY` to change the text.
-
 ---
 
 ## Customising

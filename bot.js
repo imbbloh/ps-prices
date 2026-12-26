@@ -524,35 +524,6 @@ async function onInline(q) {
   });
 }
 
-// ---------------------------------------------------------------- auto-reply
-
-// Telegram's Chat Automation lets the owner attach this bot to their personal
-// account; messages people send to that account then arrive as business_message.
-// They get one fixed reply, sent from the owner's account. They never reach
-// onText: a customer saying "hi" must not trigger a price lookup.
-const AUTO_REPLY = process.env.AUTO_REPLY ||
-  'Hi, for game orders at the moment only via WhatsApp:\nhttps://wa.me/imbblohgames';
-const REPLY_GAP = 12 * 3600 * 1000;    // per person; forgotten if the dyno restarts
-const TELEGRAM_SERVICE = 777000;       // Telegram's own login-code chat
-const replied = new Map();             // "connection:chat" -> time of last reply
-
-async function onBusiness(m) {
-  if (!m.from || !m.chat || m.chat.type !== 'private') return;
-  const now = Date.now();
-  for (const [k, at] of replied) if (now - at >= REPLY_GAP) replied.delete(k);
-  const key = m.business_connection_id + ':' + m.chat.id;
-
-  // Written by the owner: they are handling this chat, so stay out of it.
-  if (m.from.id !== m.chat.id) { replied.set(key, now); return; }
-  if (m.from.is_bot || m.from.id === TELEGRAM_SERVICE || replied.has(key)) return;
-
-  replied.set(key, now);               // before sending: a burst gets one reply
-  const sent = await tg('sendMessage', {
-    business_connection_id: m.business_connection_id, chat_id: m.chat.id, text: AUTO_REPLY
-  });
-  if (!sent) replied.delete(key);
-}
-
 async function handleUpdate(u) {
   try {
     // One line per update, so a quiet bot can be told apart from a deaf one.
@@ -561,7 +532,6 @@ async function handleUpdate(u) {
       : (u.message && u.message.text) ? 'text ' + JSON.stringify(u.message.text)
       : Object.keys(u).filter(k => k !== 'update_id').join(',');
     console.log('telegram: ' + what);
-    if (u.business_message) return await onBusiness(u.business_message);
     if (u.inline_query) return await onInline(u.inline_query);
     if (u.callback_query) return await onCallback(u.callback_query);
     const m = u.message || u.edited_message;
@@ -576,7 +546,7 @@ async function handleUpdate(u) {
 
 // Used where there is no public URL. It does not keep a free Render dyno awake:
 // only inbound traffic does, so on Render the bot uses startWebhook instead.
-const UPDATES = ['message', 'callback_query', 'inline_query', 'business_message'];
+const UPDATES = ['message', 'callback_query', 'inline_query'];
 const POLL = 25;                       // seconds Telegram holds an empty poll open
 
 async function startPolling() {
